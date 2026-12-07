@@ -188,7 +188,7 @@ export async function analyzeToken(mint, { wallet } = {}) {
     const others = coins.filter(c => c.mint !== mint);
     const sorted = [...coins.filter(c => c.marketCap)].sort((a, b) => b.marketCap - a.marketCap);
     const pos = self ? sorted.findIndex(c => c.id === self.id) + 1 : sorted.filter(c => c.marketCap > (mc || 0)).length + 1;
-    const ratio = mc ? vol / mc * 100 : null;
+    const ratio = mc && vol != null ? vol / mc * 100 : null;
     const peerRatio = median(others.map(c => (c.marketCap ? c.volume24h / c.marketCap * 100 : null)));
     const peer7d = median(others.map(c => c.change7d));
     const nearest = [...others].filter(c => c.marketCap).sort((a, b) => Math.abs(Math.log((a.marketCap) / (mc || 1))) - Math.abs(Math.log((b.marketCap) / (mc || 1)))).slice(0, 6).sort((a, b) => b.marketCap - a.marketCap);
@@ -244,7 +244,11 @@ function buildFlags({ facts, flag, chain }) {
     if (cgF && yes(cgF) !== null && yes(cgF) !== !!chain.freezeAuthority) flag('medium', `CoinGecko reports freeze authority "${cgF}" but onchain it is ${chain.freezeAuthority ? 'set' : 'not set'}.`, [c('cgFreezeAuth'), c('rpcFreezeAuth')]);
     const cs = f('cgSupply')?.value, rs = chain.supply;
     if (cs && rs) { const d = (rs / cs - 1) * 100; if (Math.abs(d) > 1) flag('medium', `Onchain supply (${fmtNum(rs)}) differs from CoinGecko's total supply (${fmtNum(cs)}) by ${fmtPct(d, 2)}.`, [c('rpcSupply'), c('cgSupply')]); else flag('ok', `Onchain supply (${fmtNum(rs)}) matches CoinGecko's total supply within ${Math.abs(d) < 0.01 ? '0.01%' : fmtSharePct(Math.abs(d))}.`, [c('rpcSupply'), c('cgSupply')]); }
-    if (chain.programName === 'Token-2022' && chain.extensions?.length) flag('medium', `Token-2022 mint with extensions: ${chain.extensions.join(', ')}. Check transfer fees/hooks before interacting.`, [chain.src]);
+    if (chain.programName === 'Token-2022' && chain.extensions?.length) {
+      const risky = chain.extensions.filter(x => ['transferFeeConfig', 'transferHook', 'permanentDelegate', 'defaultAccountState', 'nonTransferable', 'pausableConfig'].includes(x));
+      if (risky.length) flag('high', `Token-2022 mint with control extensions: ${risky.join(', ')} (can add fees, hooks, a permanent delegate or frozen-by-default accounts).`, [chain.src]);
+      else flag('info', `Token-2022 mint; extensions present: ${chain.extensions.join(', ')} (metadata only, no fee/hook/delegate extensions).`, [chain.src]);
+    }
   }
   const top10 = f('top10')?.value;
   if (top10 != null) flag(top10 > 50 ? 'high' : top10 > 30 ? 'medium' : 'ok', `Top 10 holders hold ${f('top10').display} of supply${top10 > 50 ? ' (above 50%: concentrated)' : ''}. This can include exchange, treasury and pool accounts.`, [c('top10')]);
