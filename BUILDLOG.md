@@ -29,3 +29,25 @@ plus a real Solana integration: read the mint account onchain to check CoinGecko
 - Runs on the Analyst key (top-holders table, Pro endpoints). Waiting for the key.
 - Phantom connect is implemented but not yet tested in a real browser with the extension (the build box has no wallet extension).
 - Real LLM run (needs an LLM key), demo video, GIFs, public GitHub repo.
+
+## Day 1, later — 8 Dec 2026 (01:15–01:30 IST): Analyst key arrived
+
+**What changed**
+- Put the hackathon Analyst key in `.env` (git-ignored, never printed). Restarted: the app switched to `pro` mode by itself; nothing else changed.
+- Ran ATLAS, POLIS and AURY end to end on `pro-api.coingecko.com`: 11 calls each, all 11 succeeded, 58–62 citations per memo, "Data by CoinGecko API" in every memo.
+- **`/onchain/networks/solana/tokens/{mint}/top_holders` now verified live.** The response shape I'd coded from the docs (`data.attributes.holders[]` with `address`, `label`, `amount`, `percentage`, `value`) was right first time.
+- A cold ATLAS run took 1.6 s on Pro vs ~6 s on the keyless public API.
+- Small fix: CoinGecko returns holder labels such as `LP` (and, for one ATLAS holder, just `1`). They're now shown as small tags exactly as returned, instead of loose text.
+- Retook the README screenshots in Pro mode with a headless Chromium script, plus a GIF of clicking a citation → source → raw response. Recorded a 1:52 silent demo the same way.
+
+**Real findings (from the live runs, 8 Dec ~01:20 IST; every number is in the cited memo)**
+- **Same wallet on top of two tokens.** The largest ATLAS holder (`5MPL…fjDu`, 25.6% of supply) is also the largest POLIS holder (17.2%). ATLAS and POLIS also share the same active mint authority (`BVJE…VQ1V`) onchain. Both come from the same Star Atlas project, so this is expected, but GameScope surfaced it from data alone.
+- **Concentration varies a lot inside one niche.** Top 10 holders: AURY 81.1%, ATLAS 56.0%, POLIS 37.1%. AURY's single largest holder has 27.3%. (Top-10 lists can include exchange, treasury and pool accounts; one ATLAS holder is labelled `LP` by CoinGecko.)
+- **Most ATLAS trading isn't on Solana DEXes.** CoinGecko shows about $197K of 24h ATLAS volume across all venues, but only $17.5K on its Solana DEX pools (~9%). For AURY the two numbers are almost identical ($1.1K), so nearly all of its (small) volume is onchain.
+- **CoinGecko and the chain agreed every time.** For all three tokens, CoinGecko's mint/freeze authority fields matched the mint account read straight from Solana, and supply matched within 0.01%. AURY: mint authority revoked but freeze authority still set.
+- **2021 to now.** All three are 99.9%+ below their 2021 all-time highs on CoinGecko (ATLAS −99.97% from $0.2675, POLIS −99.97% from $18.55, AURY −99.94% from $23.29). Descriptive only.
+- **Only 57 of the 250 largest Gaming (GameFi) coins on CoinGecko have a Solana mint.**
+
+**Still not done**
+- Phantom connect remains untested (needs a desktop browser with the extension).
+- Real LLM writer run (no LLM key; the template writer is the default).

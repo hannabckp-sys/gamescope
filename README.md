@@ -14,17 +14,21 @@ It is descriptive research: it flags risks and never says buy, sell or hold, and
 
 ## Screenshots
 
-> Placeholders captured in keyless dev mode on 8 Dec 2026. To be replaced with runs on the Analyst key (adds the top-holders table).
+Captured on 8 Dec 2026 against CoinGecko Pro (hackathon Analyst key), headless Chromium. The key never appears in the UI.
 
-| Memo with citations | Full report with wallet exposure |
+| The memo: every number cited | Pools, Solana gaming peers, trades, top holders |
 |---|---|
-| ![memo](docs/screenshots/memo.png) | ![full](docs/screenshots/full.png) |
+| ![memo](docs/screenshots/memo.png) | ![panels](docs/screenshots/pools-peers-holders.png) |
+| **Click a citation → its source call** | **"raw" → the exact response used** |
+| ![sources](docs/screenshots/cited-source.png) | ![raw](docs/screenshots/raw-response.png) |
 
-<!-- TODO: add a GIF: clicking a [S#] citation -> raw response -->
+Clicking a citation in the memo (the largest-holder number, `[S6]` = `top_holders`) and opening the raw response:
+
+![cite to source](docs/screenshots/cite-to-source.gif)
 
 ## What the agent does
 
-1. **Researches** a mint with up to 12 calls: onchain token data, token info (GT score, mint/freeze authority, holders, honeypot check), pools, recent trades and 30-day OHLCV for the deepest pool, top holders (Analyst key), CoinGecko coin profile, Gaming category data, and Solana-peer markets.
+1. **Researches** a mint with about 11 calls (verified in Pro mode): onchain token data, token info (GT score, mint/freeze authority, holders, honeypot check), pools, recent trades and 30-day OHLCV for the deepest pool, top holders (Analyst key), CoinGecko coin profile, Gaming category data, and Solana-peer markets.
 2. **Verifies** CoinGecko's security fields against the chain: reads the mint account over Solana RPC (`getAccountInfo`) and compares mint authority, freeze authority and supply. Mismatches become flags.
 3. **Compares** the token with every Solana token in CoinGecko's `gaming` category: market-cap position, volume/market-cap vs the peer median, 7-day change vs the peer median, nearest peers.
 4. **Writes** the memo. The default writer is a deterministic template (no LLM key needed). An optional OpenAI-compatible LLM can write it instead, but its output is **grounding-checked**: every number in it must match a cited fact and advice/prediction phrases are rejected. If the check fails, GameScope falls back to the template and says so.
@@ -70,7 +74,7 @@ CoinGecko data is the product: every sentence of the memo is built from these re
 | `/onchain/networks/solana/tokens/{mint}/pools` | Where the token trades, liquidity per pool, 24h buys/sells/unique traders, oldest pool date |
 | `/onchain/networks/solana/pools/{pool}/trades` | Recent trades in the deepest pool: buy share, distinct wallets, largest trade, time span |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/day` | 30-day range, change over the window, average daily volume, chart |
-| `/onchain/networks/solana/tokens/{mint}/top_holders` | Top 10 holders with share and value (Analyst key; wired in but not yet verified live, waiting for the key) |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` | Top 10 holders with share, value and CoinGecko labels (e.g. `LP`). Analyst key; verified live on 8 Dec 2026 for ATLAS, POLIS and AURY |
 | `/coins/{id}` | Categories, circulating supply, all-time high and date, CoinGecko rank |
 | `/coins/categories` | Gaming (GameFi) category market cap, 24h change and volume, for context |
 | `/coins/markets?category=gaming` | The peer set: market cap, volume, 7-day change of every gaming coin |
