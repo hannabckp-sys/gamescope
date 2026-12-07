@@ -1,0 +1,110 @@
+# GameScope: a due-diligence agent for Solana game tokens
+
+**Track:** AI Agents · CoinGecko x Superteam *Long Tail* hackathon (1–15 Dec 2026). Built from scratch during the hackathon (first commit 8 Dec 2026).
+
+Most Web3 game tokens ask you to trust the hype first and check the data later. GameScope flips that: paste a Solana token mint
+(or pick one of the Solana tokens in CoinGecko's Gaming category) and an agent pulls CoinGecko onchain and market data, reads the
+mint account directly from Solana to cross-check it, compares the token against its Solana gaming peers, and writes a short memo
+where **every number carries a citation `[S#]` that links to the exact API call it came from**, with the raw response one click away.
+Connect a wallet (read-only) and the memo adds your own exposure: your balance, its value, and how big it is next to the pool you'd have to exit through.
+
+It is descriptive research: it flags risks and never says buy, sell or hold, and never predicts a price.
+
+> Data by [CoinGecko API](https://www.coingecko.com/en/api)
+
+## Screenshots
+
+> Placeholders captured in keyless dev mode on 8 Dec 2026. To be replaced with runs on the Analyst key (adds the top-holders table).
+
+| Memo with citations | Full report with wallet exposure |
+|---|---|
+| ![memo](docs/screenshots/memo.png) | ![full](docs/screenshots/full.png) |
+
+<!-- TODO: add 1-2 GIFs: clicking a [S#] citation -> raw response; Phantom connect -> exposure -->
+
+## What the agent does
+
+1. **Researches** a mint with up to 12 calls: onchain token data, token info (GT score, mint/freeze authority, holders, honeypot check), pools, recent trades and 30-day OHLCV for the deepest pool, top holders (Analyst key), CoinGecko coin profile, Gaming category data, and Solana-peer markets.
+2. **Verifies** CoinGecko's security fields against the chain: reads the mint account over Solana RPC (`getAccountInfo`) and compares mint authority, freeze authority and supply. Mismatches become flags.
+3. **Compares** the token with every Solana token in CoinGecko's `gaming` category: market-cap position, volume/market-cap vs the peer median, 7-day change vs the peer median, nearest peers.
+4. **Writes** the memo. The default writer is a deterministic template (no LLM key needed). An optional OpenAI-compatible LLM can write it instead, but its output is **grounding-checked**: every number in it must match a cited fact and advice/prediction phrases are rejected. If the check fails, GameScope falls back to the template and says so.
+5. **Shows its work**: a Sources list of every call (URL without the key, provider, time), and a "raw" viewer for each response.
+
+## Setup
+
+Requirements: Node.js 20.12+ (uses `--env-file-if-exists`).
+
+```bash
+git clone <this repo> && cd gamescope
+npm install
+cp .env.example .env      # add your CoinGecko key (optional for a first look)
+npm start                 # http://localhost:3030
+npm run smoke             # end-to-end check against the running server (Star Atlas)
+```
+
+`.env.example`:
+
+```bash
+COINGECKO_API_KEY=          # hackathon Analyst key -> pro-api.coingecko.com, header x-cg-pro-api-key
+COINGECKO_DEMO_API_KEY=     # optional free Demo key -> api.coingecko.com, header x-cg-demo-api-key
+SOLANA_RPC_URL=https://solana-rpc.publicnode.com
+LLM_API_KEY=                # optional, any OpenAI-compatible API; empty = template writer
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL=gpt-4o-mini
+PORT=3030
+```
+
+**Key modes.** With `COINGECKO_API_KEY` set, every call goes to `https://pro-api.coingecko.com/api/v3` with `x-cg-pro-api-key`.
+With only a Demo key, it uses `api.coingecko.com` with `x-cg-demo-api-key`. With no key, it runs a dev mode: keyless CoinGecko REST
+for `/coins/*` and CoinGecko's GeckoTerminal public API for the onchain paths (same path shape as `/onchain/...`); the top-holders
+endpoint is skipped in that mode. The key is read only on the server and never sent to the browser; the source URLs shown in the UI never contain it.
+
+## How CoinGecko API is used
+
+CoinGecko data is the product: every sentence of the memo is built from these responses, and each one is cited.
+
+| Endpoint | Why |
+|---|---|
+| `/onchain/networks/solana/tokens/{mint}` | Price, market cap, FDV, total DEX liquidity, 24h DEX volume, total supply, CoinGecko coin id |
+| `/onchain/networks/solana/tokens/{mint}/info` | GT score, mint authority, freeze authority, holder count and top-10 distribution, honeypot check, verification |
+| `/onchain/networks/solana/tokens/{mint}/pools` | Where the token trades, liquidity per pool, 24h buys/sells/unique traders, oldest pool date |
+| `/onchain/networks/solana/pools/{pool}/trades` | Recent trades in the deepest pool: buy share, distinct wallets, largest trade, time span |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/day` | 30-day range, change over the window, average daily volume, chart |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` | Top 10 holders with share and value (Analyst key) |
+| `/coins/{id}` | Categories, circulating supply, all-time high and date, CoinGecko rank |
+| `/coins/categories` | Gaming (GameFi) category market cap, 24h change and volume, for context |
+| `/coins/markets?category=gaming` | The peer set: market cap, volume, 7-day change of every gaming coin |
+| `/coins/list?include_platform=true` | Maps gaming coins to Solana mints, so the peer set (and the picker) is "Solana gaming tokens" only |
+
+The gaming category id `gaming` ("Gaming (GameFi)") was verified with `/coins/categories/list`.
+
+## How Solana is used
+
+- **Mint account cross-check (Solana RPC `getAccountInfo`, jsonParsed):** owning program (SPL Token vs Token-2022), mint authority, freeze authority, supply and Token-2022 extensions, read at a specific slot. The agent compares these with CoinGecko's token info and supply and flags any mismatch; Token-2022 control extensions (transfer fee, transfer hook, permanent delegate, default frozen state) are flagged too.
+- **Wallet connection (Phantom):** the user connects a wallet (or pastes any address). GameScope only reads the public key. It then reads the wallet's SOL balance (`getBalance`) and its token balance: `getTokenAccountsByOwner` when the RPC allows it, otherwise it derives the wallet's **associated token account** (PDA of owner + token program + mint) and reads it with `getAccountInfo`, which works on free public RPCs. The balance is valued with CoinGecko's onchain price and compared with supply, the deepest pool's liquidity, and 24h DEX volume.
+- `getTokenLargestAccounts` is used as an onchain holder-concentration fallback when the RPC supports it.
+
+## Guardrails
+
+- No financial advice: descriptive language only, a disclaimer on every memo and page, and an automatic check that rejects LLM output with buy/sell/hold or prediction language.
+- No invented numbers: LLM memos must reuse numbers from the cited facts; otherwise the template memo is shown.
+- No secrets in the repo: `.env` is git-ignored; only `.env.example` is committed.
+- Attribution: "Data by CoinGecko API" appears on every panel that shows CoinGecko data.
+
+## Project layout
+
+```
+server.js            HTTP server + JSON API (/api/status, /api/tokens, /api/analyze, /api/raw/:report/:source)
+src/coingecko.js     CoinGecko client (pro / demo / keyless modes) + source ledger for citations
+src/analyze.js       the agent's research step: facts, peers, flags
+src/solana.js        Solana RPC reads: mint account, wallet position (ATA derivation), largest accounts
+src/memo.js          template memo writer, optional LLM writer, grounding/advice validator
+public/              UI (vanilla JS, Phantom connect)
+scripts/smoke.js     end-to-end smoke test
+notes/first-call.md  the first working API calls, as captured
+BUILDLOG.md          honest build log
+```
+
+## License
+
+MIT

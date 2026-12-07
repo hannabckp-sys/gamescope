@@ -109,7 +109,8 @@ Hard rules:
     if (!memo) throw new Error('empty LLM response');
     const check = validateMemo(memo, a);
     if (!check.ok) return { writer: 'template', memo: template, note: `LLM memo rejected by grounding check (unsupported numbers: ${check.unsupportedNumbers.join(', ') || 'none'}; advice phrases: ${check.adviceHits.length}). Showing template memo.` };
-    return { writer: `llm:${config.llm.model}`, memo, check };
+    const final = /Data by CoinGecko API/i.test(memo) ? memo : `${memo}\n\n_${DISCLAIMER}_`;
+    return { writer: `llm:${config.llm.model}`, memo: final, check };
   } catch (e) {
     return { writer: 'template', memo: template, note: `LLM unavailable (${e.message}); showing template memo.` };
   }
