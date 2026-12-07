@@ -6,7 +6,7 @@ Most Web3 game tokens ask you to trust the hype first and check the data later. 
 (or pick one of the Solana tokens in CoinGecko's Gaming category) and an agent pulls CoinGecko onchain and market data, reads the
 mint account directly from Solana to cross-check it, compares the token against its Solana gaming peers, and writes a short memo
 where **every number carries a citation `[S#]` that links to the exact API call it came from**, with the raw response one click away.
-Connect a wallet (read-only) and the memo adds your own exposure: your balance, its value, and how big it is next to the pool you'd have to exit through.
+Paste a wallet address (read-only) and the memo adds that wallet's exposure: your balance, its value, and how big it is next to the pool you'd have to exit through.
 
 It is descriptive research: it flags risks and never says buy, sell or hold, and never predicts a price.
 
@@ -20,7 +20,7 @@ It is descriptive research: it flags risks and never says buy, sell or hold, and
 |---|---|
 | ![memo](docs/screenshots/memo.png) | ![full](docs/screenshots/full.png) |
 
-<!-- TODO: add 1-2 GIFs: clicking a [S#] citation -> raw response; Phantom connect -> exposure -->
+<!-- TODO: add a GIF: clicking a [S#] citation -> raw response -->
 
 ## What the agent does
 
@@ -35,7 +35,7 @@ It is descriptive research: it flags risks and never says buy, sell or hold, and
 Requirements: Node.js 20.12+ (uses `--env-file-if-exists`).
 
 ```bash
-git clone <this repo> && cd gamescope
+git clone https://github.com/hannabckp-sys/gamescope.git && cd gamescope
 npm install
 cp .env.example .env      # add your CoinGecko key (optional for a first look)
 npm start                 # http://localhost:3030
@@ -70,7 +70,7 @@ CoinGecko data is the product: every sentence of the memo is built from these re
 | `/onchain/networks/solana/tokens/{mint}/pools` | Where the token trades, liquidity per pool, 24h buys/sells/unique traders, oldest pool date |
 | `/onchain/networks/solana/pools/{pool}/trades` | Recent trades in the deepest pool: buy share, distinct wallets, largest trade, time span |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/day` | 30-day range, change over the window, average daily volume, chart |
-| `/onchain/networks/solana/tokens/{mint}/top_holders` | Top 10 holders with share and value (Analyst key) |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` | Top 10 holders with share and value (Analyst key; wired in but not yet verified live, waiting for the key) |
 | `/coins/{id}` | Categories, circulating supply, all-time high and date, CoinGecko rank |
 | `/coins/categories` | Gaming (GameFi) category market cap, 24h change and volume, for context |
 | `/coins/markets?category=gaming` | The peer set: market cap, volume, 7-day change of every gaming coin |
@@ -81,7 +81,8 @@ The gaming category id `gaming` ("Gaming (GameFi)") was verified with `/coins/ca
 ## How Solana is used
 
 - **Mint account cross-check (Solana RPC `getAccountInfo`, jsonParsed):** owning program (SPL Token vs Token-2022), mint authority, freeze authority, supply and Token-2022 extensions, read at a specific slot. The agent compares these with CoinGecko's token info and supply and flags any mismatch; Token-2022 control extensions (transfer fee, transfer hook, permanent delegate, default frozen state) are flagged too.
-- **Wallet connection (Phantom):** the user connects a wallet (or pastes any address). GameScope only reads the public key. It then reads the wallet's SOL balance (`getBalance`) and its token balance: `getTokenAccountsByOwner` when the RPC allows it, otherwise it derives the wallet's **associated token account** (PDA of owner + token program + mint) and reads it with `getAccountInfo`, which works on free public RPCs. The balance is valued with CoinGecko's onchain price and compared with supply, the deepest pool's liquidity, and 24h DEX volume.
+- **Wallet exposure (read-only):** the user pastes any Solana wallet address. GameScope only needs the public key. It reads the wallet's SOL balance (`getBalance`) and its token balance: `getTokenAccountsByOwner` when the RPC allows it, otherwise it derives the wallet's **associated token account** (PDA of owner + token program + mint) and reads it with `getAccountInfo`, which works on free public RPCs. The balance is valued with CoinGecko's onchain price and compared with supply, the deepest pool's liquidity, and 24h DEX volume.
+- **Phantom connect (experimental, not yet tested):** a "Connect Phantom" button fills the wallet field with the connected public key. It has not been tested with the extension yet; pasting an address is the tested path.
 - `getTokenLargestAccounts` is used as an onchain holder-concentration fallback when the RPC supports it.
 
 ## Guardrails
@@ -99,7 +100,7 @@ src/coingecko.js     CoinGecko client (pro / demo / keyless modes) + source ledg
 src/analyze.js       the agent's research step: facts, peers, flags
 src/solana.js        Solana RPC reads: mint account, wallet position (ATA derivation), largest accounts
 src/memo.js          template memo writer, optional LLM writer, grounding/advice validator
-public/              UI (vanilla JS, Phantom connect)
+public/              UI (vanilla JS)
 scripts/smoke.js     end-to-end smoke test
 notes/first-call.md  the first working API calls, as captured
 BUILDLOG.md          honest build log
