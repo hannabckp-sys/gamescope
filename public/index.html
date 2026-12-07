@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GameScope · Solana game-token due diligence</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">◎</span> GameScope <small>Solana game-token due-diligence agent</small></div>
+  <div class="status" id="status">…</div>
+</header>
+<main>
+  <section class="card controls">
+    <div class="row">
+      <label>Pick a Solana gaming token
+        <select id="picker"><option value="">Loading CoinGecko gaming list…</option></select>
+      </label>
+      <label class="grow">…or paste any Solana token mint
+        <input id="mint" placeholder="e.g. ATLASXmbPQxBUYbxPsV97usA3fPQYEqzQBUHgiFCUsXx" spellcheck="false" />
+      </label>
+    </div>
+    <div class="row">
+      <button id="connect" class="secondary">Connect Phantom</button>
+      <label class="grow">Wallet (optional, read-only: shows your exposure)
+        <input id="wallet" placeholder="Connect a wallet or paste a Solana address" spellcheck="false" />
+      </label>
+      <button id="go">Run due diligence</button>
+    </div>
+    <p class="attr small">Picker list = CoinGecko <code>Gaming (GameFi)</code> category coins that have a Solana mint. <span class="cg">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></span></p>
+  </section>
+
+  <section id="progress" class="card hidden"></section>
+
+  <section id="result" class="hidden">
+    <div class="card tokenhead" id="tokenhead"></div>
+    <div class="grid">
+      <div class="card memo"><div id="memoMeta" class="small muted"></div><div id="memo"></div><p class="attr cg">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · onchain reads via Solana RPC</p></div>
+      <div class="side">
+        <div class="card"><h3>30-day price (deepest pool)</h3><div id="chart"></div><p class="attr cg">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> <span id="chartSrc"></span></p></div>
+        <div class="card"><h3>Onchain cross-check (Solana RPC)</h3><div id="chain"></div></div>
+        <div class="card hidden" id="walletCard"><h3>Your wallet exposure</h3><div id="walletBox"></div></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Pools</h3><div id="pools"></div><p class="attr cg">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></p></div>
+      <div class="card"><h3>Solana gaming peers (nearest by market cap)</h3><div id="peers"></div><p class="attr cg">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></p></div>
+      <div class="card"><h3>Recent trades (deepest pool)</h3><div id="trades"></div><p class="attr cg">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></p></div>
+      <div class="card"><h3>Top holders</h3><div id="holders"></div><p class="attr cg">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></p></div>
+    </div>
+    <div class="card" id="sourcesCard"><h3>Sources: every API call behind this memo</h3><p class="small muted">Each <span class="cite">[S#]</span> in the memo links here. Click “raw” to see the exact response the agent used (API key never included).</p><ol id="sources"></ol></div>
+  </section>
+  <p class="disclaimer">GameScope is a research tool. It describes public market and onchain data and flags risks. It is not financial advice, does not recommend buying, selling or holding any token, and does not predict prices. Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>.</p>
+</main>
+<dialog id="rawDlg"><form method="dialog"><button class="secondary">Close</button></form><h3 id="rawTitle"></h3><pre id="rawBody"></pre></dialog>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
