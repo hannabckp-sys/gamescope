@@ -1,0 +1,19 @@
+{
+  "name": "gamescope",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solana game-token due-diligence agent: CoinGecko onchain + market data, Solana RPC cross-checks, cited memo.",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "smoke": "node --env-file-if-exists=.env scripts/smoke.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@solana/web3.js": "^1.99.0"
+  }
+}
