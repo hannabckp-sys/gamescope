@@ -51,3 +51,23 @@ plus a real Solana integration: read the mint account onchain to check CoinGecko
 **Still not done**
 - Phantom connect remains untested (needs a desktop browser with the extension).
 - Real LLM writer run (no LLM key; the template writer is the default).
+
+## QA pass: 8 Dec 2026, 23:15–23:50 IST
+
+Ran GameScope in Pro mode against **all 58** Solana gaming tokens in the picker (each full memo), then drove the UI with headless Chromium on ATLAS, POLIS, AURY, GOMINING, MGG, DEP and SWEAT.
+
+**Bugs found and fixed**
+- Memos for ~25 of 58 tokens said "the deepest pool saw **null** unique traders": CoinGecko returns `unique_traders: null` for pools with no recent activity, and the template printed it. Now that sentence is skipped.
+- MGG, DEP and SWEAT have no price/pools on CoinGecko. The memo said "trades at n/a" and showed zeros. Now it says CoinGecko returned no price, and lists a **Data gaps (missing, not zero)** section.
+- GOMINING: CoinGecko's market cap ($215M, all chains) vs this Solana mint's supply × price ($5.4M). The old liquidity-vs-market-cap flag compared Solana liquidity to a multichain number. Now a flag says the token likely exists on other chains, and liquidity is measured against the Solana supply value.
+- MGG's mint has supply 0 on Solana; added a flag instead of quietly printing "0".
+- Zero 24h DEX volume read as "below $10K"; now reads "No DEX volume was recorded".
+- "Connect Phantom" is now labelled "(experimental)". Still not tested with the extension.
+
+**Fresh numbers, 8 Dec 2026, 23:25 IST (live Pro API)**
+- ATLAS top wallet `5MPL…fjDu`: 25.6% of ATLAS and 17.2% of POLIS. Same wallet at #1 on both: yes. ATLAS and POLIS share the same active mint authority `BVJE…VQ1V`.
+- Top 10 holders: ATLAS 56.0%, POLIS 37.1%, AURY 81.2% (was 81.1% earlier).
+- ATLAS holders: 111,843.
+- ATLAS 24h volume: $7.8K on Solana DEX pools vs $219K across all venues on CoinGecko (3.6%). Earlier today it was $17.5K vs $197K (~9%), so that ratio moves a lot hour to hour.
+- Cold Pro run (empty cache, fresh server): ATLAS 3.0 s, POLIS 1.7 s, AURY 1.3 s. A repeat run inside 90 s is cached (~0.1 s). The earlier "1.6 s" was a partly warm run, and "~6 s" was the keyless public API.
+- Full pass over 58 tokens: ~41–77 s total, 55 of 58 with all 11 calls OK; 3 have no pools or holders on CoinGecko (DEP, SWEAT, MGG).
