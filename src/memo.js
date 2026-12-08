@@ -10,9 +10,9 @@ export function templateMemo(a) {
   const lines = [];
   lines.push(`## ${T.name} (${T.symbol}) — due-diligence memo`);
   // Snapshot
-  let s = `**Snapshot.** ${T.symbol} trades at ${v('price') || 'n/a'}`;
+  let s = f.price ? `**Snapshot.** ${T.symbol} trades at ${v('price')}` : `**Snapshot.** CoinGecko returned no onchain price for ${T.symbol} (price: n/a)`;
   if (f.mcap) s += ` with a market cap of ${v('mcap')}`;
-  if (f.fdv) s += ` and an FDV of ${v('fdv')}`;
+  if (f.fdv) s += `${f.mcap ? ' and' : ' with'} an FDV of ${v('fdv')}`;
   s += '.';
   if (f.vol24) s += ` Onchain DEX volume over 24h was ${v('vol24')}`;
   if (f.reserve) s += `, against ${v('reserve')} of total DEX liquidity`;
@@ -22,8 +22,9 @@ export function templateMemo(a) {
   // Token safety
   let k = `**Token controls.**`;
   if (f.rpcProgram) k += ` The mint is owned by the ${v('rpcProgram')} program. Read directly from Solana at slot ${v('rpcSlot')}, mint authority is ${v('rpcMintAuth')} and freeze authority is ${v('rpcFreezeAuth')}.`;
-  if (f.cgMintAuth) k += ` CoinGecko's token info reports mint authority: ${v('cgMintAuth')}, freeze authority: ${v('cgFreezeAuth')}.`;
-  if (f.gtScore) k += ` GT score: ${v('gtScore')}/100; honeypot check: ${v('honeypot')}.`;
+  if (f.cgMintAuth || f.cgFreezeAuth) k += ` CoinGecko's token info reports mint authority: ${v('cgMintAuth') || 'n/a'}, freeze authority: ${v('cgFreezeAuth') || 'n/a'}.`;
+  if (f.gtScore) k += ` GT score: ${v('gtScore')}/100${f.honeypot ? `; honeypot check: ${v('honeypot')}` : ''}.`;
+  else if (f.honeypot) k += ` Honeypot check: ${v('honeypot')}.`;
   if (f.rpcSupply && f.cgSupply) k += ` Supply onchain is ${v('rpcSupply')} vs ${v('cgSupply')} on CoinGecko.`;
   lines.push(k);
   // Holders
@@ -37,11 +38,11 @@ export function templateMemo(a) {
   }
   // Activity
   let act = `**Activity.**`;
-  if (f.buys24) act += ` Across the listed pools there were ${v('buys24')} buys and ${v('sells24')} sells in 24h; the deepest pool saw ${v('traders24')} unique traders.`;
+  if (f.buys24) act += ` Across the listed pools there were ${v('buys24')} buys and ${v('sells24')} sells in 24h${f.traders24 ? `; the deepest pool saw ${v('traders24')} unique traders` : ''}.`;
   if (f.tradesN) act += ` The latest ${v('tradesN')} trades in that pool cover ${v('tradesSpanH')}, came from ${v('tradesWallets')} distinct wallets, ${v('tradesBuys')} were buys, and the largest was ${v('bigTrade')}.`;
   if (f.ohlcvDays) act += ` Over the last ${v('ohlcvDays')} days of daily candles the pool price ranged from ${v('ohlcvLow')} to ${v('ohlcvHigh')}, a ${v('ohlcvChange')} move across the window, with ${v('ohlcvAvgVol')} average daily volume.`;
   if (f.cgAth) act += ` CoinGecko lists an all-time high of ${v('cgAth')} on ${v('cgAthDate')}, ${v('cgFromAth')} from today.`;
-  lines.push(act);
+  if (act !== `**Activity.**`) lines.push(act);
   // Peers
   if (f.peerPos) {
     let p = `**Versus Solana gaming peers.** Among ${v('peerUniverse')} Solana tokens in CoinGecko's Gaming (GameFi) category, ${T.symbol} sits at ${v('peerPos')} by market cap.`;
@@ -59,6 +60,11 @@ export function templateMemo(a) {
     if (f.walletVsVol) w += ` and ${v('walletVsVol')} of 24h DEX volume`;
     if (f.walletSupplyPct || f.walletVsPool) w += '.';
     lines.push(w);
+  }
+  // Data gaps: missing data is stated as missing, never shown as zero
+  if (a.gaps?.length) {
+    lines.push('**Data gaps (missing, not zero).**');
+    for (const g of a.gaps) lines.push(`- ⚪ ${g.text} ${g.cites.filter(Boolean).map(c => `[${c}]`).join('')}`.trim());
   }
   // Flags
   if (a.flags.length) {
@@ -78,6 +84,7 @@ export function validateMemo(text, a) {
   const addNums = (s) => (String(s).match(/\d[\d,]*\.?\d*/g) || []).forEach(n => allowed.add(n.replace(/,/g, '')));
   Object.values(a.facts).forEach(x => addNums(x.display));
   a.flags.forEach(x => addNums(x.text));
+  (a.gaps || []).forEach(x => addNums(x.text));
   addNums(a.token.name + ' ' + a.token.symbol + ' ' + a.token.mint);
   addNums('0 1 10 24 7 30 100 50 2 5'); // structural numbers: "top 10", "24h", "7-day", "/100"
   const stripped = text.replace(/\[S\d+\]/g, '');
@@ -90,6 +97,7 @@ export async function writeMemo(a) {
   const template = templateMemo(a);
   if (!config.llm.key) return { writer: 'template', memo: template };
   const factLines = Object.entries(a.facts).map(([k, x]) => `- ${x.label}: ${x.display} [${x.src}]`).join('\n');
+  const gapLines = (a.gaps || []).map(x => `- ${x.text} ${x.cites.map(c => `[${c}]`).join('')}`).join('\n');
   const flagLines = a.flags.map(x => `- (${x.level}) ${x.text} ${x.cites.map(c => `[${c}]`).join('')}`).join('\n');
   const sys = `You are GameScope, a due-diligence analyst for Solana gaming tokens. Write a concise markdown memo (max ~250 words) with sections: Snapshot, Token controls, Holders, Activity, Versus Solana gaming peers${a.facts.walletAmount ? ', Your wallet (read-only)' : ''}, Risk flags.
 Hard rules:
@@ -97,7 +105,7 @@ Hard rules:
 2. Do not compute new numbers. Do not invent facts.
 3. Be descriptive. Never recommend buying, selling or holding, never predict prices, never use words like bullish, bearish, undervalued, overvalued.
 4. End with: "_${DISCLAIMER}_"`;
-  const user = `Token: ${a.token.name} (${a.token.symbol}), mint ${a.token.mint}\n\nFACTS:\n${factLines}\n\nRISK FLAGS:\n${flagLines}`;
+  const user = `Token: ${a.token.name} (${a.token.symbol}), mint ${a.token.mint}\n\nFACTS:\n${factLines}\n\nRISK FLAGS:\n${flagLines}\n\nDATA GAPS (say these are missing, never write 0):\n${gapLines || '- none'}`;
   try {
     const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${config.llm.key}` },

@@ -222,14 +222,27 @@ export async function analyzeToken(mint, { wallet } = {}) {
     }
   }
 
+  // Missing data is reported as missing, never as zero.
+  const gaps = [];
+  if (!facts.price) gaps.push({ text: 'CoinGecko returned no price for this mint (no active pool).', cites: [tok.id] });
+  if (!top) gaps.push({ text: 'CoinGecko lists no DEX pools for this mint, so liquidity, trades and price candles are unavailable.', cites: [pools.id] });
+  else {
+    if (!trades.length) gaps.push({ text: `No recent trades were returned for ${top.name}.`, cites: [] });
+    if (ohlcv.length < 2) gaps.push({ text: `Fewer than 2 daily candles exist for ${top.name}, so no price range is shown.`, cites: [] });
+  }
+  if (cgInfo().mode !== 'public' && !topHolders) gaps.push({ text: 'CoinGecko returned no top-holder list for this mint.', cites: [] });
+  if (!info.data) gaps.push({ text: 'CoinGecko returned no token info (GT score, authorities, holders) for this mint.', cites: [info.id] });
+  if (!token.coingeckoId) gaps.push({ text: 'This mint is not mapped to a CoinGecko coin page, so category, all-time-high and peer data are skipped.', cites: [tok.id] });
+  if (!chain) gaps.push({ text: 'The Solana RPC read of the mint account failed, so onchain authorities and supply were not cross-checked.', cites: [] });
   buildFlags({ facts, flag, chain, top, info: i, t });
-  return { ok: true, mode: cgInfo().mode, token, facts, flags, pools: poolRows.slice(0, 5), trades: trades.slice(0, 12), ohlcv, topHolders, chain, peers, position, sources: L.sources, raw: Object.fromEntries(L.raw) };
+  return { ok: true, mode: cgInfo().mode, token, facts, flags, gaps, pools: poolRows.slice(0, 5), trades: trades.slice(0, 12), ohlcv, topHolders, chain, peers, position, sources: L.sources, raw: Object.fromEntries(L.raw) };
 }
 
 function holdersCovered(th) { return !!(th && th.length); }
 
 // Descriptive flags with citations. Thresholds are simple and stated in the text.
 function buildFlags({ facts, flag, chain }) {
+  if (chain && chain.supply === 0) flag('high', 'Onchain supply of this mint is 0 (burned, migrated or unused), so other figures in this memo may be empty or stale.', [chain.src]);
   const f = (k) => facts[k];
   const c = (k) => f(k)?.src;
   // Authorities: CoinGecko vs onchain
@@ -257,12 +270,18 @@ function buildFlags({ facts, flag, chain }) {
   const hp = f('honeypot')?.value;
   if (hp === 'yes') flag('high', 'CoinGecko flags this token as a possible honeypot.', [c('honeypot')]);
   else if (hp === 'unknown') flag('info', 'Honeypot check result is "unknown" on CoinGecko.', [c('honeypot')]);
-  const res = f('reserve')?.value, mc = f('mcap')?.value || f('fdv')?.value;
-  if (res != null && mc) { const r = res / mc * 100; flag(r < 2 ? 'high' : r < 5 ? 'medium' : 'ok', `DEX liquidity (${f('reserve').display}) is ${fmtSharePct(r)} of market cap (${fmtUsd(mc)}).${r < 2 ? ' Thin relative to size.' : ''}`, [c('reserve'), c('mcap') || c('fdv')]); }
+  const res = f('reserve')?.value;
+  const price = f('price')?.value;
+  const solFdv = chain?.supply && price ? chain.supply * price : null; // value of the supply that exists on THIS Solana mint
+  const mcapV = f('mcap')?.value;
+  const multichain = solFdv != null && mcapV != null && mcapV > solFdv * 1.5;
+  if (multichain) flag('info', `CoinGecko's market cap (${f('mcap').display}) is larger than this Solana mint's supply times price (${fmtUsd(solFdv)}), so the token likely also exists on other chains. Market cap and "all venues" volume cover every chain; DEX liquidity here is Solana only.`, [c('mcap'), c('rpcSupply'), c('price')]);
+  const mc = multichain ? solFdv : (mcapV || f('fdv')?.value);
+  if (res != null && mc) { const r = res / mc * 100; flag(r < 2 ? 'high' : r < 5 ? 'medium' : 'ok', `Solana DEX liquidity (${f('reserve').display}) is ${fmtSharePct(r)} of ${multichain ? "this mint's supply value" : 'market cap'} (${fmtUsd(mc)}).${r < 2 ? ' Thin relative to size.' : ''}`, [c('reserve'), multichain ? c('rpcSupply') : (c('mcap') || c('fdv'))]); }
   const tp = f('topPoolReserve')?.value;
   if (res != null && tp != null && tp > res * 1.05) flag('info', `The deepest pool's liquidity (${f('topPoolReserve').display}) is larger than the token-level total liquidity (${f('reserve').display}); the two endpoints aggregate differently, so treat liquidity figures as approximate.`, [c('topPoolReserve'), c('reserve')]);
   const v = f('vol24')?.value;
-  if (v != null && v < 10_000) flag('medium', `24h DEX volume is ${f('vol24').display}, below $10K.`, [c('vol24')]);
+  if (v != null && v < 10_000) flag('medium', v === 0 ? `No DEX volume was recorded in the last 24h (${f('vol24').display}).` : `24h DEX volume is ${f('vol24').display}, below $10K.`, [c('vol24')]);
   const vm = f('volMcap')?.value, pvm = f('peerVolMcap')?.value;
   if (vm != null && pvm != null) flag('info', `24h trading volume (all CoinGecko-tracked venues) is ${f('volMcap').display} of market cap vs a ${f('peerVolMcap').display} median across Solana gaming peers.`, [c('volMcap'), c('peerVolMcap')]);
   const fromAth = f('cgFromAth')?.value;
