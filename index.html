@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameScope live demo</title>
+<style>body{margin:0;background:#0b0f17;color:#e6ebf5;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;padding:20px}a{color:#8dc63f}.box{max-width:560px}small{color:#8b97ad}</style></head>
+<body><div class="box">
+<h1>◎ GameScope</h1>
+<p id="msg">Opening the live demo…</p>
+<p><small>Solana game-token due-diligence agent · Data by <a href="https://www.coingecko.com/en/api?utm_source=gamescope&utm_medium=referral">CoinGecko API</a> · <a href="https://github.com/hannabckp-sys/gamescope">Code on GitHub</a></small></p>
+<p><small id="note">The live demo runs on a temporary tunnel. If the browser shows a one-time "Serveo warning" page, press Continue to open the app.</small></p>
+</div>
+<script>
+fetch('live.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => {
+  if (d.url) { document.getElementById('msg').innerHTML = 'Opening the live demo… <br><a href="' + d.url + '">Click here if nothing happens</a>'; location.replace(d.url); }
+  else document.getElementById('msg').innerHTML = 'The live demo is offline for a moment. Please try again in a few minutes, or read the <a href="https://github.com/hannabckp-sys/gamescope">README</a> to run it yourself.';
+}).catch(() => { document.getElementById('msg').innerHTML = 'Could not load the live link. See the <a href="https://github.com/hannabckp-sys/gamescope">GitHub repo</a>.'; });
+</script></body></html>
