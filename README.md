@@ -88,6 +88,22 @@ The gaming category id `gaming` ("Gaming (GameFi)") was verified with `/coins/ca
 - **Phantom connect (experimental, not tested with the extension):** the "Connect Phantom (experimental)" button fills the wallet field with the connected public key; without the extension it only shows a hint. Pasting an address is the tested path. GameScope never asks for a signature or sends a transaction.
 - `getTokenLargestAccounts` is used as an onchain holder-concentration fallback when the RPC supports it.
 
+## Running it publicly (rate limits and key safety)
+
+The CoinGecko key is only read on the server (`COINGECKO_API_KEY`); it is never sent to the browser, never included in any response (a scrubber removes it from everything the server sends or logs), and the server only exposes the GameScope endpoints (`/api/status`, `/api/tokens`, `/api/analyze`, `/api/raw/...`), not a general CoinGecko proxy. Only `GET` is accepted.
+
+Set `PUBLIC_MODE=1` to hide internals and use generic error messages. Defaults (all overridable in `.env`, see `.env.example`):
+
+| Limit | Default |
+|---|---|
+| Fresh memo runs per visitor (IP) per minute | 10 |
+| Fresh memo runs per visitor per day | 100 |
+| Fresh memo runs, all visitors, per minute / per day (protects the API plan) | 30 / 600 |
+| Concurrent runs | 4 |
+| Result cache (repeat views cost no API calls) | 10 minutes |
+
+When a limit is hit the UI shows a friendly message (HTTP 429) instead of an error.
+
 ## Guardrails
 
 - No financial advice: descriptive language only, a disclaimer on every memo and page, and an automatic check that rejects LLM output with buy/sell/hold or prediction language.

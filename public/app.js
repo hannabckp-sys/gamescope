@@ -11,6 +11,7 @@ let report = null;
 fetch('/api/status').then(r => r.json()).then(s => {
   const mode = { pro: 'CoinGecko Pro (Analyst key)', demo: 'CoinGecko Demo key', public: 'CoinGecko public / keyless dev mode' }[s.coingecko.mode];
   $('status').innerHTML = `<b>${esc(mode)}</b> · RPC ${esc(s.rpc)} · memo writer: <b>${s.llm.enabled ? esc(s.llm.model) : 'template'}</b>`;
+  if (s.public) { const n = document.createElement('p'); n.className = 'attr small'; n.innerHTML = `Shared public demo on a rate-limited CoinGecko plan: up to ${s.limits.runsPerMinutePerVisitor} fresh runs/min per visitor; results are cached for ${s.limits.cacheMinutes} minutes. Want unlimited? Run it with your own key: <a href="https://github.com/hannabckp-sys/gamescope" target="_blank" rel="noopener">GitHub</a>.`; document.querySelector('.controls').appendChild(n); }
 });
 fetch('/api/tokens').then(r => r.json()).then(d => {
   const opts = (d.tokens || []).map(t => `<option value="${esc(t.mint)}">${esc(t.symbol)} · ${esc(t.name)} · mcap ${usd(t.marketCap)}</option>`).join('');
@@ -71,7 +72,7 @@ function md(s) {
 function render(d) {
   $('result').classList.remove('hidden');
   const t = d.token, f = d.facts;
-  $('tokenhead').innerHTML = `${t.image ? `<img src="${esc(t.image)}" alt="">` : ''}<div><div><b>${esc(t.name)}</b> <span class="muted">${esc(t.symbol)}</span>${t.coingeckoId ? `<a class="pill" href="https://www.coingecko.com/en/coins/${esc(t.coingeckoId)}" target="_blank" rel="noopener">CoinGecko: ${esc(t.coingeckoId)}</a>` : '<span class="pill">not listed on CoinGecko coins (onchain only)</span>'}<span class="pill">${d.sources.length} API calls · ${(d.tookMs / 1000).toFixed(1)}s</span></div><div class="mint">${esc(t.mint)}</div></div>`;
+  $('tokenhead').innerHTML = `${t.image ? `<img src="${esc(t.image)}" alt="">` : ''}<div><div><b>${esc(t.name)}</b> <span class="muted">${esc(t.symbol)}</span>${t.coingeckoId ? `<a class="pill" href="https://www.coingecko.com/en/coins/${esc(t.coingeckoId)}" target="_blank" rel="noopener">CoinGecko: ${esc(t.coingeckoId)}</a>` : '<span class="pill">not listed on CoinGecko coins (onchain only)</span>'}<span class="pill">${d.sources.length} API calls · ${d.cached ? 'served from cache (' + new Date(d.cachedAt).toLocaleTimeString() + ')' : (d.tookMs / 1000).toFixed(1) + 's'}</span></div><div class="mint">${esc(t.mint)}</div></div>`;
   $('memoMeta').textContent = `Memo writer: ${d.memo.writer}${d.memo.note ? ' — ' + d.memo.note : ''}`;
   $('memo').innerHTML = md(d.memo.memo);
   // chart
