@@ -71,3 +71,8 @@ Ran GameScope in Pro mode against **all 58** Solana gaming tokens in the picker 
 - ATLAS 24h volume: $7.8K on Solana DEX pools vs $219K across all venues on CoinGecko (3.6%). Earlier today it was $17.5K vs $197K (~9%), so that ratio moves a lot hour to hour.
 - Cold Pro run (empty cache, fresh server): ATLAS 3.0 s, POLIS 1.7 s, AURY 1.3 s. A repeat run inside 90 s is cached (~0.1 s). The earlier "1.6 s" was a partly warm run, and "~6 s" was the keyless public API.
 - Full pass over 58 tokens: ~41–77 s total, 55 of 58 with all 11 calls OK; 3 have no pools or holders on CoinGecko (DEP, SWEAT, MGG).
+
+## Public demo hosting (Dec 11, 2026)
+- Hardened for public use (per-IP and global limits, 10-minute cache, endpoint allowlist, secret scrubbing, security headers); see README "Running it publicly".
+- The demo runs from the builder's own machine behind an anonymous SSH tunnel (serveo.net), because a Cloudflare quick tunnel could not reach its edge from this sandbox and no free host could be deployed without creating an account. The tunnel URL changes when the tunnel reconnects, so https://hannabckp-sys.github.io/gamescope/ is a small redirect page that follows the current URL. Serveo shows a one-click browser warning on first visit.
+- The API key lives only in the server's environment; it is never sent to the browser. If the demo is offline, the repo's README has a 2-minute local setup.
